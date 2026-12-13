@@ -1,0 +1,1 @@
+Blockchain technology records ownership of digital files using cryptographic hashes and timestamps. Each registration is saved in a tamper evident ledger that anyone can verify.

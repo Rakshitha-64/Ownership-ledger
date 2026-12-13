@@ -1,0 +1,7 @@
+:root { --navy: #0b1f3a; --blue: #2563eb; }
+body { background: #f4f7fb; margin: 0; }
+.navbar-ledger { background: var(--navy); }
+.card { border: 0; border-radius: 12px;
+        box-shadow: 0 2px 12px rgba(11, 31, 58, 0.08); }
+.btn-primary { background: var(--blue); border-color: var(--blue); }
+.hash { font-family: monospace; font-size: 0.85rem; word-break: break-all; }
