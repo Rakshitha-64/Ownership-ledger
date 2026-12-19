@@ -17,73 +17,200 @@ export default function Verify() {
 
   const submit = async (e) => {
     e.preventDefault();
+
+    if (!file) {
+      setError("Please select a file first.");
+      return;
+    }
+
     setError("");
     setRes(null);
     setBusy(true);
+
     try {
       const form = new FormData();
       form.append("file", file);
-      setRes((await api.post("/verification/verify", form)).data);
+
+      const response = await api.post("/verification/verify", form);
+      setRes(response.data);
     } catch (err) {
       setError(errorText(err));
+    } finally {
+      setBusy(false);
     }
-    setBusy(false);
   };
 
   const chain = res?.blockchain;
+  const statusColor = COLORS[res?.result] || "secondary";
+
   return (
-    <div className="row g-4">
-      <div className="col-md-5">
-        <div className="card p-4">
-          <h4 className="mb-3">Verify ownership</h4>
-          <p className="text-muted small">
-            Upload any file. The system compares its SHA-256 hash with the
-            registered records and the blockchain. Verifying does not store
-            the file.
+    <div className="verify-page">
+      <div className="verify-heading">
+        <div>
+          <span className="verify-eyebrow">ASSET AUTHENTICITY</span>
+          <h2>Verify Asset</h2>
+          <p>Check file integrity, registered ownership and blockchain records.</p>
+        </div>
+        <div className="verify-heading-icon">✓</div>
+      </div>
+
+      <div className="verify-layout">
+        <section className="verify-card verify-upload-card">
+          <div className="verify-card-icon">⌕</div>
+          <h4>Verify ownership</h4>
+          <p className="verify-description">
+            Select a file to check whether it matches a registered asset.
+            Your verification upload is not stored as a new asset.
           </p>
-          {error && <div className="alert alert-danger">{error}</div>}
+
+          {error && <div className="verify-error">{error}</div>}
+
           <form onSubmit={submit}>
-            <input className="form-control mb-3" type="file"
-                   accept=".png,.jpg,.jpeg,.pdf,.txt,.mp4"
-                   onChange={(e) => setFile(e.target.files[0])} required />
-            <button className="btn btn-primary w-100" disabled={busy}>
-              {busy ? "Verifying..." : "Verify"}
+            <label className="verify-file-label" htmlFor="verify-file">
+              Select your file
+            </label>
+
+            <input
+              id="verify-file"
+              className="verify-file-input"
+              type="file"
+              accept=".png,.jpg,.jpeg,.pdf,.txt,.mp4"
+              onChange={(e) => {
+                setFile(e.target.files?.[0] || null);
+                setError("");
+                setRes(null);
+              }}
+              required
+            />
+
+            {file && (
+              <div className="verify-selected-file">
+                <span>📄</span>
+                <div>
+                  <strong>{file.name}</strong>
+                  <small>{(file.size / 1024).toFixed(1)} KB</small>
+                </div>
+              </div>
+            )}
+
+            <button
+              type="submit"
+              className="verify-submit-btn"
+              disabled={busy}
+            >
+              {busy ? "Verifying asset..." : "✓  Verify Asset"}
             </button>
           </form>
-        </div>
+
+          <div className="verify-security-note">
+            <span>🔒</span>
+            <p>
+              <strong>Secure verification</strong>
+              <br />
+              SHA-256 matching and blockchain checks help validate
+              the registered asset record.
+            </p>
+          </div>
+        </section>
+
+        <section className="verify-card verify-info-card">
+          <h4>What gets verified?</h4>
+          <p className="verify-description">
+            Your selected file is checked through these verification stages.
+          </p>
+
+          {[
+            ["01", "File fingerprint", "Generates a SHA-256 hash."],
+            ["02", "Exact match", "Checks registered file records."],
+            ["03", "Blockchain record", "Checks ownership and registration details."],
+            ["04", "Similarity analysis", "Reports potentially similar content when available."],
+          ].map((item) => (
+            <div className="verify-stage" key={item[0]}>
+              <span>{item[0]}</span>
+              <div>
+                <strong>{item[1]}</strong>
+                <p>{item[2]}</p>
+              </div>
+            </div>
+          ))}
+        </section>
       </div>
+
       {res && (
-        <div className="col-md-7">
-          <div className="card p-4">
-            <span className={`badge fs-6 mb-3 align-self-start bg-${COLORS[res.result] || "secondary"}`}>
+        <section className="verify-card verify-report">
+          <div className="verify-report-heading">
+            <div>
+              <span className="verify-eyebrow">VERIFICATION SUMMARY</span>
+              <h3>Verification Report</h3>
+            </div>
+            <span className={`verify-status ${statusColor}`}>
               {res.result}
             </span>
-            <p className="mb-1"><b>SHA-256:</b></p>
-            <p className="hash">{res.sha256}</p>
-            {res.asset_id && <p className="mb-1"><b>Matching asset ID:</b> {res.asset_id}</p>}
-            {chain && (
-              <>
-                <p className="mb-1"><b>Current owner:</b> <span className="hash">{chain.owner}</span></p>
-                <p className="mb-1"><b>Original owner:</b> <span className="hash">{chain.original_owner}</span></p>
-                <p className="mb-1"><b>Registered at:</b> {new Date(chain.registered_at * 1000).toLocaleString()}</p>
-                <p className="mb-1"><b>IPFS CID:</b> <span className="hash">{chain.cid || "none"}</span></p>
-              </>
-            )}
-            {!res.blockchain_checked && (
-              <div className="alert alert-warning">
-                The blockchain could not be reached, so ownership is unchecked.
-              </div>
-            )}
-            {res.similar && (
-              <div className="alert alert-warning">
-                Similar to asset {res.similar.asset_id} (score {res.similar.score},
-                method {res.similar.method}). This is an indicator, not a
-                judgement about copying.
-              </div>
-            )}
-            <p className="text-muted small mb-0">{res.note}</p>
           </div>
-        </div>
+
+          <div className="verify-hash-box">
+            <span>SHA-256 FINGERPRINT</span>
+            <p>{res.sha256 || "Not available"}</p>
+          </div>
+
+          {res.asset_id && (
+            <div className="verify-detail-row">
+              <span>Matching Asset ID</span>
+              <strong>{res.asset_id}</strong>
+            </div>
+          )}
+
+          {chain && (
+            <>
+              <h4 className="verify-section-title">Blockchain Ownership Details</h4>
+
+              <div className="verify-details-grid">
+                <div className="verify-detail-box">
+                  <span>Current Owner</span>
+                  <p>{chain.owner || "Not available"}</p>
+                </div>
+                <div className="verify-detail-box">
+                  <span>Original Owner</span>
+                  <p>{chain.original_owner || "Not available"}</p>
+                </div>
+                <div className="verify-detail-box">
+                  <span>Registered At</span>
+                  <p>
+                    {chain.registered_at
+                      ? new Date(chain.registered_at * 1000).toLocaleString()
+                      : "Not available"}
+                  </p>
+                </div>
+                <div className="verify-detail-box">
+                  <span>IPFS Content ID</span>
+                  <p>{chain.cid || "Not available"}</p>
+                </div>
+              </div>
+            </>
+          )}
+
+          {!res.blockchain_checked && (
+            <div className="verify-warning">
+              Blockchain unavailable. Ownership could not be verified.
+            </div>
+          )}
+
+          {res.similar && (
+            <div className="verify-warning">
+              <strong>Similarity detected</strong>
+              <p>
+                Similar to asset: {res.similar.asset_id}
+                <br />
+                Score: {res.similar.score}
+                <br />
+                Method: {res.similar.method}
+              </p>
+              <small>Similarity is an indicator, not proof of copying.</small>
+            </div>
+          )}
+
+          {res.note && <p className="verify-note">{res.note}</p>}
+        </section>
       )}
     </div>
   );
